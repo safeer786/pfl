@@ -1,0 +1,32 @@
+image: node:22
+
+pipelines:
+  branches:
+    main:
+      - step:
+          name: Install Dependencies
+          caches:
+            - node
+          script:
+            - npm install
+
+      - step:
+          name: Deploy to Server
+          script:
+            - mkdir -p ~/.ssh
+            - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+            - chmod 600 ~/.ssh/id_rsa
+            - eval $(ssh-agent -s)
+            - ssh-add ~/.ssh/id_rsa
+            - ssh-keyscan -H $SERVER_IP >> ~/.ssh/known_hosts
+            
+            # DEBUG SSH AUTHENTICATION
+            - ssh -o StrictHostKeyChecking=no -i ~/.ssh/id_rsa -vvv $SERVER_USER@$SERVER_IP "echo 'SSH connection successful'"
+
+            # Deploy if SSH works
+            - ssh -o StrictHostKeyChecking=no -i ~/.ssh/id_rsa $SERVER_USER@$SERVER_IP << EOF
+                cd $APP_FOLDER
+                git pull origin main
+                npm install
+                pm2 restart perfectlove
+              EOF
